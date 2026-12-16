@@ -1,0 +1,24 @@
+id = "postiz"
+version = "0.1.0"
+kinds = ["postiz.schedule"]
+hosts = ["api.postiz.com"]
+tenant_hosts = true
+icon = "calendar-plus"
+protocol = "0.3.0"
+
+[execution."postiz.schedule"]
+automatic_retry = false
+requires = ["expressions", "clock", "http"]
+
+[[credential_types]]
+id = "account"
+label = "Postiz"
+expose = true
+service_url = { label = "Public API base URL", placeholder = "https://api.postiz.com/public/v1", path = true }
+fields = [{ name = "api_key", label = "API key", secret = true }]
+auth = { kind = "header", name = "Authorization", value = "api_key" }
+
+[[credential_bindings]]
+type = "account"
+kinds = ["postiz.schedule"]
+required = true
