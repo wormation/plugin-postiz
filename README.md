@@ -3,7 +3,7 @@
 This standalone integration is in development. There is no installable release yet.
 
 `postiz.schedule` schedules one text post per invocation. Use the protocol
-0.3.0 host and SDK 0.2.0 candidate at `../../plugin-sdk`. Run `cargo test
+0.3.0 host and SDK 0.2.0 from crates.io. Run `cargo test
 --locked` and `sh build.sh` with `wasm32-unknown-unknown` and `wasm-tools`.
 
 Approve the exact destination and Postiz credential type. Save your API key
