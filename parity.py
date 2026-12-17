@@ -15,6 +15,27 @@ TOKEN = "fixture-postiz-sentinel"
 ITEM = {"text": "Reviewed café", "scheduledAt": "2099-12-13T12:00:00+02:00"}
 
 
+def smoke(kind, recipe):
+    return {"format": 1, "variables": {}, "flows": [{
+        "key": "516c20cc-34e7-48d3-83fd-36e256d37d97", "name": "Postiz · schedule after approval",
+        "credentials": [{"type": recipe, "name": "Postiz smoke account"}],
+        "settings": {"tags": ["node-smoke-test"]},
+        "definition": {
+            "edges": [{"from": "start", "to": "approval"},
+                      {"from": "approval", "from_port": "approved", "to": "schedule"}],
+            "nodes": [
+                {"id": "start", "type": "trigger.start", "position": {"x": 0, "y": 0}, "config": {}},
+                {"id": "approval", "type": "core.approval", "position": {"x": 240, "y": 0},
+                 "config": {"approverEmail": "reviewer@example.test", "prompt": "Schedule this post?", "timeoutSeconds": 120}},
+                {"id": "schedule", "type": kind, "position": {"x": 530, "y": 0},
+                 "config": {"operation": "schedule", "baseUrl": CLOUD, "accountId": "channel-a",
+                            "credential": "rustmation:credential:0", "settings": "{}",
+                            "text": "{{ $json.text }}", "scheduledAt": "{{ $json.scheduledAt }}"}},
+            ],
+        },
+    }]}
+
+
 def compare(api, bundle, args):
     calls = []
 
@@ -43,6 +64,11 @@ def compare(api, bundle, args):
                           hosts=[urlsplit(url).netloc for url in (CLOUD, SELF)], approvedTypes=[recipe],
                           installation=plugin["installation"], acknowledgeUnsigned=True)
         call("PluginService/SetPluginActivation", **activation)
+        draft = smoke(kind, recipe)
+        flow_id, = call("VersionService/ImportBundle", bundleJson=json.dumps(draft))["flowIds"]
+        imported = call("FlowService/GetFlow", id=flow_id)["flow"]
+        assert any(edge.get("fromPort") == "approved" and edge["to"] == "schedule" for edge in imported["edges"])
+        assert not calls
         for base in (CLOUD, SELF):
             origin = "https://" + urlsplit(base).netloc
             accounts = []
@@ -59,6 +85,15 @@ def compare(api, bundle, args):
                 config["baseUrl"] = base
             if args.migration:
                 calls.clear()
+                wrong = call("FlowService/CreateFlow", name="Different service path")["flow"]
+                start, = wrong["nodes"]
+                wrong.update(nodes=[start, dict(id="step", type=accounts[0][0],
+                    configJson=json.dumps(dict(config, baseUrl=base + "/other", credential=accounts[0][1])))],
+                    edges=[{"from": start["id"], "to": "step"}])
+                saved = call("FlowService/SaveFlow", flow=wrong, expectedDraftVersion=wrong["draftVersion"])["flow"]
+                blocked = call("FlowService/ReviewPluginReplacement", flowId=saved["id"], nodeId="step",
+                               draftVersion=saved["draftVersion"], credentialId=accounts[1][1])
+                assert blocked["blockers"] and not blocked.get("review")
                 api.migration(call, accounts, config, activation)
                 assert not calls
             for mode, extra, items, count in [
@@ -85,7 +120,11 @@ def compare(api, bundle, args):
                     observed.append((list(calls), status, json.loads(result.get("itemsJson") or "[]")))
                 assert observed[0] == observed[1], (base, mode, "different requests or output")
                 print(base, mode, count, "requests per implementation")
+        if args.migration:
+            api.check_second_version(call, bundle, activation, flow_id)
         print(kind, recipe, "bundle sha256:", hashlib.sha256(bundle.read_bytes()).hexdigest())
+        if args.export_smoke:
+            args.export_smoke.write_text(json.dumps(draft, indent=2) + "\n")
 
 
 if __name__ == "__main__":
@@ -94,6 +133,7 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--migration", action="store_true")
     parser.add_argument("--marketplace", action="store_true")
+    parser.add_argument("--export-smoke", type=Path)
     args = parser.parse_args()
     sys.path.insert(0, str(args.wormation.resolve() / "crates/plugin-host/fixtures"))
     import integration
