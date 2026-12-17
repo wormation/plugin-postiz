@@ -65,6 +65,8 @@ def compare(api, bundle, args):
                           installation=plugin["installation"], acknowledgeUnsigned=True)
         call("PluginService/SetPluginActivation", **activation)
         draft = smoke(kind, recipe)
+        if args.marketplace:
+            assert json.loads(Path("smoke.json").read_text()) == draft
         flow_id, = call("VersionService/ImportBundle", bundleJson=json.dumps(draft))["flowIds"]
         imported = call("FlowService/GetFlow", id=flow_id)["flow"]
         assert any(edge.get("fromPort") == "approved" and edge["to"] == "schedule" for edge in imported["edges"])

@@ -26,4 +26,14 @@ Run `python3 parity.py` here after building the guest. The fixture uses
 disposable PostgreSQL and routes both implementations to the same loopback
 mock. No live post is scheduled.
 
+Import `smoke.json` with the matching release enabled. Bind a test credential,
+replace the reviewer address and channel ID, and supply one item with `text`
+and a future `scheduledAt`. Rejection skips scheduling. Approval schedules
+a real post when connected to a live account.
+
+For release verification, use `python3 parity.py --bundle PATH --migration
+--marketplace` with the matching core replacement catalog. This compares
+the downloaded bundle to the Marketplace preview, then exercises draft
+replacement and rollback in the disposable tenant.
+
 Releases use the [Wormation release action](https://github.com/wormation/plugin-release-action) on version tags matching the package manifest.

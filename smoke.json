@@ -1,0 +1,75 @@
+{
+  "format": 1,
+  "variables": {},
+  "flows": [
+    {
+      "key": "516c20cc-34e7-48d3-83fd-36e256d37d97",
+      "name": "Postiz \u00b7 schedule after approval",
+      "credentials": [
+        {
+          "type": "plugin:42b5fe161a4732c22abaec5a208a8910ce7c7fc2169480a8bf98d800abb6a8f5",
+          "name": "Postiz smoke account"
+        }
+      ],
+      "settings": {
+        "tags": [
+          "node-smoke-test"
+        ]
+      },
+      "definition": {
+        "edges": [
+          {
+            "from": "start",
+            "to": "approval"
+          },
+          {
+            "from": "approval",
+            "from_port": "approved",
+            "to": "schedule"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "type": "trigger.start",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "config": {}
+          },
+          {
+            "id": "approval",
+            "type": "core.approval",
+            "position": {
+              "x": 240,
+              "y": 0
+            },
+            "config": {
+              "approverEmail": "reviewer@example.test",
+              "prompt": "Schedule this post?",
+              "timeoutSeconds": 120
+            }
+          },
+          {
+            "id": "schedule",
+            "type": "tenantpkg.postiz.postiz.schedule@0.1.0:c085c290d964c7ce548770e161eb8cd5ae0b39c47b9d4ca4a063401c6c2818a7",
+            "position": {
+              "x": 530,
+              "y": 0
+            },
+            "config": {
+              "operation": "schedule",
+              "baseUrl": "https://api.postiz.com/public/v1",
+              "accountId": "channel-a",
+              "credential": "rustmation:credential:0",
+              "settings": "{}",
+              "text": "{{ $json.text }}",
+              "scheduledAt": "{{ $json.scheduledAt }}"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
