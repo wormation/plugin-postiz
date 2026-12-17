@@ -19,6 +19,7 @@ impl api::exports::wormation::node::node::Guest for Postiz {
             requires:vec![Capability::Expressions,Capability::Clock,Capability::Http],
             config_schema:json!({"fields":[
                 {"name":"operation","label":"Operation","type":"select","options":[{"value":"schedule","label":"Schedule Post"}],"default":"schedule"},
+                {"name":"baseUrl","label":"Public API base URL","type":"string","default":BASE,"runtimeExpression":false,"description":"Match the service URL in the selected credential, including any base path."},
                 {"name":"accountId","label":"Integration ID","type":"string","required":true,"runtimeExpression":false},
                 {"name":"text","label":"Post text","type":"text","expression":true,"default":"{{ $json.text }}"},
                 {"name":"scheduledAt","label":"Scheduled at","type":"string","expression":true,"default":"{{ $json.scheduledAt }}"},
