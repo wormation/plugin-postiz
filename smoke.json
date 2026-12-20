@@ -7,7 +7,7 @@
       "name": "Postiz \u00b7 schedule after approval",
       "credentials": [
         {
-          "type": "plugin:42b5fe161a4732c22abaec5a208a8910ce7c7fc2169480a8bf98d800abb6a8f5",
+          "type": "plugin:95bf5a4eab08f0b8b487a0f3082b3fa997e1bfea34e01f9db020cb7ed9a2a0fd",
           "name": "Postiz smoke account"
         }
       ],
@@ -26,6 +26,10 @@
             "from": "approval",
             "from_port": "approved",
             "to": "schedule"
+          },
+          {
+            "from": "schedule",
+            "to": "receipt"
           }
         ],
         "nodes": [
@@ -53,7 +57,7 @@
           },
           {
             "id": "schedule",
-            "type": "tenantpkg.postiz.postiz.schedule@0.1.0:c085c290d964c7ce548770e161eb8cd5ae0b39c47b9d4ca4a063401c6c2818a7",
+            "type": "tenantpkg.postiz.postiz.schedule@0.1.1:01d1442dab9885699265b1d6360d388f0635479b6714befcae3cc4c34af174f9",
             "position": {
               "x": 530,
               "y": 0
@@ -66,6 +70,27 @@
               "settings": "{}",
               "text": "{{ $json.text }}",
               "scheduledAt": "{{ $json.scheduledAt }}"
+            }
+          },
+          {
+            "id": "receipt",
+            "type": "core.set",
+            "position": {
+              "x": 820,
+              "y": 0
+            },
+            "config": {
+              "keepOnlySet": true,
+              "assignments": [
+                {
+                  "name": "id",
+                  "value": "{{ $json.postId }}"
+                },
+                {
+                  "name": "utc",
+                  "value": "{{ $json.scheduledAt }}"
+                }
+              ]
             }
           }
         ]

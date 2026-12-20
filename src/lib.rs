@@ -48,12 +48,8 @@ impl api::exports::wormation::node::node::Guest for Postiz {
                 serde_json::from_str::<Vec<Value>>(&port.items).map(|items| n + items.len())
             })
             .map_err(|_| NodeError::Execution("Invalid input".into()))?;
-        let origin = Source {
-            port: "main".into(),
-            index: 0,
-        };
-        let render = |name: &str| {
-            let raw = host::render(name, &origin)?;
+        let render = |name: &str, origin: &Source| {
+            let raw = host::render(name, origin)?;
             match serde_json::from_str::<Value>(&raw).map_err(|_| "Invalid rendered value")? {
                 Value::Null => Ok(String::new()),
                 Value::String(s) => Ok(s),
@@ -63,11 +59,7 @@ impl api::exports::wormation::node::node::Guest for Postiz {
         let result = schedule(&config, count, render, host::now_ms, |req| {
             host::http_fetch(&req)
         })?;
-        Ok(NodeResult::Output(vec![Outcome::Item(OutputItem {
-            port: "main".into(),
-            origin: Some(origin),
-            item: result.to_string(),
-        })]))
+        Ok(NodeResult::Output(vec![Outcome::Item(result)]))
     }
 }
 api::export_v3!(Postiz with_types_in api);
@@ -75,10 +67,10 @@ api::export_v3!(Postiz with_types_in api);
 fn schedule(
     config: &Value,
     count: usize,
-    render: impl Fn(&str) -> Result<String, String>,
+    render: impl Fn(&str, &Source) -> Result<String, String>,
     now: impl FnOnce() -> Result<i64, String>,
     mut send: impl FnMut(HttpRequest) -> Result<HttpResponse, String>,
-) -> Result<Value, NodeError> {
+) -> Result<OutputItem, NodeError> {
     use NodeError::{Config, Execution};
     if config["operation"].as_str().unwrap_or("schedule") != "schedule" {
         return Err(Config("Select Schedule Post".into()));
@@ -104,13 +96,17 @@ fn schedule(
             "Postiz scheduling requires one input item".into(),
         ));
     }
-    let text = render("text").map_err(Execution)?;
+    let origin = Source {
+        port: "main".into(),
+        index: 0,
+    };
+    let text = render("text", &origin).map_err(Execution)?;
     if text.trim().is_empty() || text.len() > 16384 {
         return Err(Execution(
             "Enter non-empty post text of at most 16 KiB".into(),
         ));
     }
-    let instant = DateTime::parse_from_rfc3339(&render("scheduledAt").map_err(Execution)?)
+    let instant = DateTime::parse_from_rfc3339(&render("scheduledAt", &origin).map_err(Execution)?)
         .map_err(|_| Execution("Enter an ISO 8601 time with a UTC offset".into()))?
         .to_utc();
     if instant.timestamp_millis() <= now().map_err(Execution)? {
@@ -189,7 +185,12 @@ fn schedule(
         .as_str()
         .filter(|id| !id.is_empty() && id.len() <= 128 && post["integration"] == account)
         .ok_or_else(uncertain)?;
-    Ok(json!({"postId":id,"integrationId":account,"status":"scheduled","scheduledAt":date}))
+    Ok(OutputItem {
+        port: "main".into(),
+        origin: Some(origin),
+        item: json!({"postId":id,"integrationId":account,"status":"scheduled","scheduledAt":date})
+            .to_string(),
+    })
 }
 
 #[cfg(test)]
@@ -206,7 +207,8 @@ mod tests {
             body: body.to_string().into_bytes(),
         }
     }
-    fn render(name: &str) -> Result<String, String> {
+    fn render(name: &str, source: &Source) -> Result<String, String> {
+        assert_eq!((source.port.as_str(), source.index), ("main", 0));
         Ok(if name == "text" {
             "Hello 🌍"
         } else {
@@ -230,7 +232,7 @@ mod tests {
                 schedule(
                     &config(),
                     1,
-                    |name| Ok(if name == "text" { text } else { instant }.into()),
+                    |name, _| Ok(if name == "text" { text } else { instant }.into()),
                     || Ok(0),
                     never
                 )
@@ -246,7 +248,14 @@ mod tests {
 
     #[test]
     fn account_and_receipt_must_match_without_replaying() {
-        for mode in ["unknown", "disabled", "timeout", "wrong receipt", "success"] {
+        for mode in [
+            "unknown",
+            "disabled",
+            "timeout",
+            "wrong receipt",
+            "ambiguous",
+            "success",
+        ] {
             let mut count = 0;
             let result = schedule(
                 &config(),
@@ -281,6 +290,12 @@ mod tests {
                     if mode == "timeout" {
                         return Err("lost reply".into());
                     }
+                    if mode == "ambiguous" {
+                        return Ok(reply(json!([
+                            {"postId":"first","integration":"channel-a"},
+                            {"postId":"second","integration":"channel-a"}
+                        ])));
+                    }
                     Ok(reply(
                         json!([{"postId":"post-example","integration":if mode=="success"{"channel-a"}else{"other"}}]),
                     ))
@@ -293,8 +308,12 @@ mod tests {
                 }
                 "success" => {
                     assert_eq!(count, 2);
+                    let output = result.unwrap();
+                    assert_eq!(output.port, "main");
+                    let origin = output.origin.unwrap();
+                    assert_eq!((origin.port.as_str(), origin.index), ("main", 0));
                     assert_eq!(
-                        result.unwrap(),
+                        serde_json::from_str::<Value>(&output.item).unwrap(),
                         json!({"postId":"post-example","integrationId":"channel-a","status":"scheduled","scheduledAt":"2099-12-13T10:00:00.000Z"})
                     )
                 }
@@ -304,5 +323,21 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn scheduling_requires_host_time_and_disables_retries() {
+        use api::exports::wormation::node::node::Guest;
+        let descriptor = Postiz::descriptors().pop().unwrap();
+        assert!(!descriptor.automatic_retry);
+        assert!(descriptor.requires.contains(&Capability::Clock));
+        let result = schedule(
+            &config(),
+            1,
+            render,
+            || Err("Clock unavailable".into()),
+            |_| panic!("unexpected HTTP"),
+        );
+        assert!(matches!(result, Err(NodeError::Execution(e)) if e == "Clock unavailable"));
     }
 }

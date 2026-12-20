@@ -1,5 +1,5 @@
 id = "postiz"
-version = "0.1.0"
+version = "0.1.1"
 kinds = ["postiz.schedule"]
 hosts = ["api.postiz.com"]
 tenant_hosts = true
