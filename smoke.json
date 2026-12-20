@@ -7,7 +7,7 @@
       "name": "Postiz \u00b7 schedule after approval",
       "credentials": [
         {
-          "type": "plugin:95bf5a4eab08f0b8b487a0f3082b3fa997e1bfea34e01f9db020cb7ed9a2a0fd",
+          "type": "plugin:cea001aaa25ea318753556c873a70f06079ce950b079af9ef07559d2b09abfa7",
           "name": "Postiz smoke account"
         }
       ],
@@ -57,7 +57,7 @@
           },
           {
             "id": "schedule",
-            "type": "tenantpkg.postiz.postiz.schedule@0.1.1:01d1442dab9885699265b1d6360d388f0635479b6714befcae3cc4c34af174f9",
+            "type": "tenantpkg.postiz.postiz.schedule@0.1.1:e62b2fbdc8ef936332d23ac4eb9e23e39b61fbf478c77e12710b02a91ceed797",
             "position": {
               "x": 530,
               "y": 0
